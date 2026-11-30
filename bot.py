@@ -64,10 +64,12 @@ def kachel(typ, name, datum, beruf, ort, pfad):
     y += 90
     fk = font(SERIF, 38)
     for t in (beruf, ("in " + ort) if ort else ""):
-        for z in umbruch(d, t, fk, 900) if t else []:
+        if not t:
+            continue
+        for z in umbruch(d, t, fk, 900):
             d.text((mitte, y), z, font=fk, fill="#444444", anchor="mm")
             y += 55
-   for logo_name in ("logo.png", "logo.jpg"):
+    for logo_name in ("logo.png", "logo.jpg"):
         if os.path.exists(logo_name):
             lg = Image.open(logo_name).convert("RGBA")
             lg.thumbnail((620, 260))
