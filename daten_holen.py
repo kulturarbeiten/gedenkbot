@@ -7,39 +7,49 @@ text = open("namen.txt", encoding="utf-8").read()
 
 HAEUSER = {
     "@staatsoperberlin": (
-        r"staatsoper unter den linden|unter den linden|preußische staatsoper|berliner staatsoper|staatsoper berlin|staatsoper, berlin|krolloper",
+        r"staatsoper unter den linden|unter den linden|preußische staatsoper|berliner staatsoper|staatsoper berlin|staatsoper, berlin|krolloper|hofoper in berlin|königliche hofoper berlin|berliner hofoper|königlichen oper in berlin",
         "berlin"),
     "@staatsoperhamburg": (
-        r"hamburgische staatsoper|staatsoper hamburg|hamburger staatsoper|stadttheater hamburg|hamburger stadttheater|hamburger oper",
+        r"hamburgische staatsoper|hamburgischen staatsoper|staatsoper hamburg|hamburger staatsoper|stadttheater hamburg|stadttheater in hamburg|hamburger stadttheater|hamburger oper",
         "hamburg"),
     "@semperoper": (
-        r"semperoper|sächsische staatsoper|staatsoper dresden|dresdner staatsoper|sächsische staatskapelle|staatskapelle dresden|dresdner oper|staatstheater dresden",
+        r"semperoper|sächsische staatsoper|sächsischen staatsoper|staatsoper dresden|dresdner staatsoper|sächsische staatskapelle|staatskapelle dresden|dresdner oper|dresdner hofoper|hofoper dresden|hofoper in dresden|staatstheater dresden|dresdner staatstheater",
         "dresden"),
     "@staatsschauspieldresden": (
-        r"staatsschauspiel|schauspielhaus dresden|dresdner schauspielhaus|staatstheater dresden",
+        r"staatsschauspiel|dresdner schauspielhaus|schauspielhaus dresden|schauspielhaus in dresden|staatstheater dresden|dresdner staatstheater",
         None),
     "@diestaatstheaterstuttgart": (
-        r"staatstheater stuttgart|stuttgarter staatstheater|württembergische staatstheater|landestheater stuttgart|staatsoper stuttgart|stuttgarter oper|stuttgarter hoftheater|hoftheater stuttgart|stuttgarter ballett",
+        r"staatstheater stuttgart|stuttgarter staatstheater|württembergische staatstheater|württembergischen staatstheater|landestheater stuttgart|stuttgarter landestheater|landestheater in stuttgart|staatsoper stuttgart|stuttgarter oper|oper in stuttgart|stuttgarter hoftheater|hoftheater stuttgart|hoftheater in stuttgart|stuttgarter ballett",
         "stuttgart"),
 }
+STAEDTE = ["berlin", "hamburg", "dresden", "stuttgart"]
 
 
 def ausschnitt(t, m):
     return t[max(0, m.start() - 50): m.end() + 50].replace("\n", " ")
 
 
-def finde(t):
+def finde(body, stationen):
     sicher, pruefen, stellen = [], [], []
     for handle, (stark, schwach) in HAEUSER.items():
-        m = re.search(stark, t, re.I)
+        m = re.search(stark, body, re.I)
         if m:
             sicher.append(handle)
-            stellen.append(handle + ": " + ausschnitt(t, m))
-        elif schwach:
-            m = re.search(schwach, t, re.I)
+            stellen.append(handle + ": " + ausschnitt(body, m))
+    gefunden = " ".join(sicher).lower()
+    for stadt in STAEDTE:
+        haus_da = {"berlin": "staatsoperberlin", "hamburg": "staatsoperhamburg",
+                   "dresden": "semperoper", "stuttgart": "staatstheaterstuttgart"}[stadt]
+        if haus_da in gefunden:
+            continue
+        if stadt == "dresden" and "staatsschauspieldresden" in gefunden:
+            continue
+        in_station = any(stadt in s.lower() for s in stationen)
+        m = re.search(stadt, body, re.I)
+        if in_station or m:
+            pruefen.append(stadt.capitalize() + (" (Station)" if in_station else ""))
             if m:
-                pruefen.append(schwach.capitalize())
-                stellen.append(schwach + "?: " + ausschnitt(t, m))
+                stellen.append(stadt + "?: " + ausschnitt(body, m))
     return sicher, pruefen, stellen
 
 
@@ -58,6 +68,26 @@ def stelle(zl, marker):
             if m:
                 return m.group(2).strip()
     return ""
+
+
+def schneide(zl):
+    for i, z in enumerate(zl):
+        if z.startswith("BIOGRAFISCHE STATIONEN") or z.startswith("Sie wollen uns"):
+            return zl[:i]
+    return zl
+
+
+def abrufen(url):
+    r = None
+    for versuch in range(3):
+        try:
+            r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0 Gedenkbot/1.0"})
+            if r.status_code == 200:
+                return r
+        except Exception:
+            r = None
+        time.sleep(3)
+    return r
 
 
 paare = []
@@ -81,8 +111,10 @@ for name, slug in paare:
     sicher, pruefen, stellen = [], [], []
     status = "ok"
     try:
-        r = requests.get(url, timeout=30, headers={"User-Agent": "Gedenkbot/1.0"})
-        if r.status_code != 200:
+        r = abrufen(url)
+        if r is None:
+            status = "Fehler"
+        elif r.status_code != 200:
             status = "HTTP " + str(r.status_code)
         else:
             t = BeautifulSoup(r.text, "html.parser").get_text("\n")
@@ -96,8 +128,10 @@ for name, slug in paare:
                     gestorben = z.split(":", 1)[1].strip()
             geburtsort = stelle(zl, "geboren")
             sterbeort = stelle(zl, "gestorben")
-            body = " ".join(z for z in zl if not z.startswith("Gesprochen von"))
-            sicher, pruefen, stellen = finde(body)
+            kern = schneide(zl)
+            stationen = [z for z in kern if re.match(r"^\d{4}\s+\S", z) and len(z) < 60]
+            body = " ".join(z for z in kern if not z.startswith("Gesprochen von") and not z.startswith("©"))
+            sicher, pruefen, stellen = finde(body, stationen)
             if not geboren and not gestorben:
                 status = "keine Daten"
     except Exception:
