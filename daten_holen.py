@@ -1,4 +1,3 @@
-python
 import re, csv, time, requests
 from bs4 import BeautifulSoup
 
