@@ -1,68 +1,64 @@
-import os, sys, glob, time, requests
-from PIL import Image
-
-phase = sys.argv[1]
-live = os.environ.get("MODUS", "test") == "live"
-API = "https://graph.facebook.com/v21.0"
-
-if phase == "vorbereiten":
-    os.makedirs("bilder", exist_ok=True)
-    for p in glob.glob("vorschau/*.png"):
-        name = os.path.basename(p)[:-4]
-        Image.open(p).convert("RGB").save(f"bilder/{name}.jpg", quality=95)
-    print(len(glob.glob("bilder/*.jpg")), "Bilder vorbereitet")
-    sys.exit(0)
-
-token = os.environ.get("META_PAGE_TOKEN", "")
-fb_id = os.environ.get("FB_PAGE_ID", "")
-ig_id = os.environ.get("IG_USER_ID", "")
-repo = os.environ["GITHUB_REPOSITORY"]
-branch = os.environ.get("GITHUB_REF_NAME", "main")
-
-gepostet = set()
-if os.path.exists("gepostet.txt"):
-    gepostet = set(open("gepostet.txt", encoding="utf-8").read().split())
-
-
-def pruefe(r, was):
-    try:
-        daten = r.json()
-    except Exception:
-        daten = {"raw": r.text[:300]}
-    if r.status_code >= 400 or "error" in daten:
-        raise RuntimeError(f"{was} fehlgeschlagen: {daten}")
-    return daten
-
-
-for t in sorted(glob.glob("vorschau/*.txt")):
-    name = os.path.basename(t)[:-4]
-    if name in gepostet:
-        print("schon gepostet:", name)
-        continue
-    text = open(t, encoding="utf-8").read()
-    bild = f"https://raw.githubusercontent.com/{repo}/{branch}/bilder/{name}.jpg"
-    if not live:
-        print("TESTMODUS - wuerde posten:", name, "\nBild:", bild, "\n" + text + "\n")
-        continue
-    try:
-        c = pruefe(requests.post(f"{API}/{ig_id}/media",
-                                 data={"image_url": bild, "caption": text, "access_token": token}),
-                   "Instagram-Container")["id"]
-        for _ in range(20):
-            s = requests.get(f"{API}/{c}", params={"fields": "status_code", "access_token": token}).json()
-            if s.get("status_code") == "FINISHED":
-                break
-            if s.get("status_code") == "ERROR":
-                raise RuntimeError(f"Instagram-Verarbeitung: {s}")
-            time.sleep(3)
-        pruefe(requests.post(f"{API}/{ig_id}/media_publish",
-                             data={"creation_id": c, "access_token": token}), "Instagram-Veroeffentlichung")
-        print("Instagram OK:", name)
-        pruefe(requests.post(f"{API}/{fb_id}/photos",
-                             data={"url": bild, "message": text, "access_token": token}), "Facebook")
-        print("Facebook OK:", name)
-        with open("gepostet.txt", "a", encoding="utf-8") as f:
-            f.write(name + "\n")
-    except Exception as e:
-        print("FEHLER bei", name, ":", e)
-        sys.exit(1)
+name: Posten
+on:
+  schedule:
+    - cron: "0 6 * * *"
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      datum:
+        description: "Datum JJJJ-MM-TT (leer = heute)"
+        required: false
+      modus:
+        description: "test = nichts posten, live = wirklich posten"
+        default: "test"
+        type: choice
+        options: [test, live]
+permissions:
+  contents: write
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.z.outputs.go }}
+    steps:
+      - id: z
+        run: |
+          H=$(TZ=Europe/Berlin date +%H)
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$H" = "08" ]; then
+            echo "go=true" >> $GITHUB_OUTPUT
+          else
+            echo "go=false" >> $GITHUB_OUTPUT
+          fi
+  posten:
+    needs: pruefen
+    if: needs.pruefen.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow requests
+      - run: python bot.py
+        env:
+          DATUM: ${{ inputs.datum }}
+      - run: python posten.py vorbereiten
+      - name: Bilder speichern
+        run: |
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add bilder
+          git commit -m "Bilder" || echo "nichts neues"
+          git push
+          sleep 20
+      - run: python posten.py senden
+        env:
+          MODUS: ${{ inputs.modus || vars.STANDARD_MODUS || 'test' }}
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      - name: Protokoll speichern
+        run: |
+          git add gepostet.txt || true
+          git commit -m "Gepostet" || echo "nichts neues"
+          git push
