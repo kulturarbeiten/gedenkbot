@@ -104,34 +104,3 @@ with open("daten.csv", encoding="utf-8") as f:
             kachel(typ, row["name"], datum_text(d), beruf, ort, basis + ".png")
             anzahl += 1
 print(heute, "-", anzahl, "Vorschau(en) erstellt")
-Schritt 4: Workflow für die Vorschau
-Legen Sie die Datei .github/workflows/vorschau.yml an:
-
-yaml
-name: Vorschau
-
-on:
-  workflow_dispatch:
-    inputs:
-      datum:
-        description: "Datum JJJJ-MM-TT (leer = heute)"
-        required: false
-        default: ""
-
-jobs:
-  vorschau:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install pillow
-      - run: python bot.py
-        env:
-          DATUM: ${{ inputs.datum }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vorschau
-          path: vorschau/
-          if-no-files-found: warn
