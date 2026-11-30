@@ -5,6 +5,43 @@ BASE = "https://www.verstummte-stimmen.de/biografien/"
 AUSNAHMEN = {"Therese Rothauser": "therese-rothauer"}
 text = open("namen.txt", encoding="utf-8").read()
 
+HAEUSER = {
+    "@staatsoperberlin": (
+        r"staatsoper unter den linden|unter den linden|preußische staatsoper|berliner staatsoper|staatsoper berlin|staatsoper, berlin|krolloper",
+        "berlin"),
+    "@staatsoperhamburg": (
+        r"hamburgische staatsoper|staatsoper hamburg|hamburger staatsoper|stadttheater hamburg|hamburger stadttheater|hamburger oper",
+        "hamburg"),
+    "@semperoper": (
+        r"semperoper|sächsische staatsoper|staatsoper dresden|dresdner staatsoper|sächsische staatskapelle|staatskapelle dresden|dresdner oper|staatstheater dresden",
+        "dresden"),
+    "@staatsschauspieldresden": (
+        r"staatsschauspiel|schauspielhaus dresden|dresdner schauspielhaus|staatstheater dresden",
+        None),
+    "@diestaatstheaterstuttgart": (
+        r"staatstheater stuttgart|stuttgarter staatstheater|württembergische staatstheater|landestheater stuttgart|staatsoper stuttgart|stuttgarter oper|stuttgarter hoftheater|hoftheater stuttgart|stuttgarter ballett",
+        "stuttgart"),
+}
+
+
+def ausschnitt(t, m):
+    return t[max(0, m.start() - 50): m.end() + 50].replace("\n", " ")
+
+
+def finde(t):
+    sicher, pruefen, stellen = [], [], []
+    for handle, (stark, schwach) in HAEUSER.items():
+        m = re.search(stark, t, re.I)
+        if m:
+            sicher.append(handle)
+            stellen.append(handle + ": " + ausschnitt(t, m))
+        elif schwach:
+            m = re.search(schwach, t, re.I)
+            if m:
+                pruefen.append(schwach.capitalize())
+                stellen.append(schwach + "?: " + ausschnitt(t, m))
+    return sicher, pruefen, stellen
+
 
 def slug_aus_name(name):
     name = re.sub(r"\(.*?\)", "", name)
@@ -41,6 +78,7 @@ zeilen = []
 for name, slug in paare:
     url = BASE + slug
     geboren = gestorben = beruf = geburtsort = sterbeort = ""
+    sicher, pruefen, stellen = [], [], []
     status = "ok"
     try:
         r = requests.get(url, timeout=30, headers={"User-Agent": "Gedenkbot/1.0"})
@@ -58,15 +96,19 @@ for name, slug in paare:
                     gestorben = z.split(":", 1)[1].strip()
             geburtsort = stelle(zl, "geboren")
             sterbeort = stelle(zl, "gestorben")
+            body = " ".join(z for z in zl if not z.startswith("Gesprochen von"))
+            sicher, pruefen, stellen = finde(body)
             if not geboren and not gestorben:
                 status = "keine Daten"
     except Exception:
         status = "Fehler"
-    zeilen.append([name, url, beruf, geboren, geburtsort, gestorben, sterbeort, status])
+    zeilen.append([name, url, beruf, geboren, geburtsort, gestorben, sterbeort,
+                   " ".join(sicher), ", ".join(pruefen), " || ".join(stellen), status])
     time.sleep(1)
 
 with open("daten.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
-    w.writerow(["name", "url", "beruf", "geboren", "geburtsort", "gestorben", "sterbeort", "status"])
+    w.writerow(["name", "url", "beruf", "geboren", "geburtsort", "gestorben", "sterbeort",
+                "haeuser_sicher", "haeuser_pruefen", "stellen", "status"])
     w.writerows(zeilen)
 print(len(zeilen), "Personen verarbeitet")
