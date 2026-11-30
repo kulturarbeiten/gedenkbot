@@ -1,0 +1,68 @@
+import os, sys, glob, time, requests
+from PIL import Image
+
+phase = sys.argv[1]
+live = os.environ.get("MODUS", "test") == "live"
+API = "https://graph.facebook.com/v21.0"
+
+if phase == "vorbereiten":
+    os.makedirs("bilder", exist_ok=True)
+    for p in glob.glob("vorschau/*.png"):
+        name = os.path.basename(p)[:-4]
+        Image.open(p).convert("RGB").save(f"bilder/{name}.jpg", quality=95)
+    print(len(glob.glob("bilder/*.jpg")), "Bilder vorbereitet")
+    sys.exit(0)
+
+token = os.environ.get("META_PAGE_TOKEN", "")
+fb_id = os.environ.get("FB_PAGE_ID", "")
+ig_id = os.environ.get("IG_USER_ID", "")
+repo = os.environ["GITHUB_REPOSITORY"]
+branch = os.environ.get("GITHUB_REF_NAME", "main")
+
+gepostet = set()
+if os.path.exists("gepostet.txt"):
+    gepostet = set(open("gepostet.txt", encoding="utf-8").read().split())
+
+
+def pruefe(r, was):
+    try:
+        daten = r.json()
+    except Exception:
+        daten = {"raw": r.text[:300]}
+    if r.status_code >= 400 or "error" in daten:
+        raise RuntimeError(f"{was} fehlgeschlagen: {daten}")
+    return daten
+
+
+for t in sorted(glob.glob("vorschau/*.txt")):
+    name = os.path.basename(t)[:-4]
+    if name in gepostet:
+        print("schon gepostet:", name)
+        continue
+    text = open(t, encoding="utf-8").read()
+    bild = f"https://raw.githubusercontent.com/{repo}/{branch}/bilder/{name}.jpg"
+    if not live:
+        print("TESTMODUS - wuerde posten:", name, "\nBild:", bild, "\n" + text + "\n")
+        continue
+    try:
+        c = pruefe(requests.post(f"{API}/{ig_id}/media",
+                                 data={"image_url": bild, "caption": text, "access_token": token}),
+                   "Instagram-Container")["id"]
+        for _ in range(20):
+            s = requests.get(f"{API}/{c}", params={"fields": "status_code", "access_token": token}).json()
+            if s.get("status_code") == "FINISHED":
+                break
+            if s.get("status_code") == "ERROR":
+                raise RuntimeError(f"Instagram-Verarbeitung: {s}")
+            time.sleep(3)
+        pruefe(requests.post(f"{API}/{ig_id}/media_publish",
+                             data={"creation_id": c, "access_token": token}), "Instagram-Veroeffentlichung")
+        print("Instagram OK:", name)
+        pruefe(requests.post(f"{API}/{fb_id}/photos",
+                             data={"url": bild, "message": text, "access_token": token}), "Facebook")
+        print("Facebook OK:", name)
+        with open("gepostet.txt", "a", encoding="utf-8") as f:
+            f.write(name + "\n")
+    except Exception as e:
+        print("FEHLER bei", name, ":", e)
+        sys.exit(1)
