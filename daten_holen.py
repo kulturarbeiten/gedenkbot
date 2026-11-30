@@ -16,7 +16,7 @@ HAEUSER = {
         r"semperoper|sächsische staatsoper|sächsischen staatsoper|staatsoper dresden|dresdner staatsoper|sächsische staatskapelle|staatskapelle dresden|dresdner oper|dresdner hofoper|hofoper dresden|hofoper in dresden|staatstheater dresden|dresdner staatstheater",
         "dresden"),
     "@staatsschauspieldresden": (
-        r"staatsschauspiel|dresdner schauspielhaus|schauspielhaus dresden|schauspielhaus in dresden|staatstheater dresden|dresdner staatstheater",
+        r"staatsschauspiel(?!er)|dresdner schauspielhaus|schauspielhaus dresden|schauspielhaus in dresden|staatstheater dresden|dresdner staatstheater",
         None),
     "@diestaatstheaterstuttgart": (
         r"staatstheater stuttgart|stuttgarter staatstheater|württembergische staatstheater|württembergischen staatstheater|landestheater stuttgart|stuttgarter landestheater|landestheater in stuttgart|staatsoper stuttgart|stuttgarter oper|oper in stuttgart|stuttgarter hoftheater|hoftheater stuttgart|hoftheater in stuttgart|stuttgarter ballett",
@@ -130,7 +130,7 @@ for name, slug in paare:
             sterbeort = stelle(zl, "gestorben")
             kern = schneide(zl)
             stationen = [z for z in kern if re.match(r"^\d{4}\s+\S", z) and len(z) < 60]
-            body = " ".join(z for z in kern if not z.startswith("Gesprochen von") and not z.startswith("©"))
+            body = " ".join(z for z in kern if "prochen von" not in z and not z.startswith("©"))
             sicher, pruefen, stellen = finde(body, stationen)
             if not geboren and not gestorben:
                 status = "keine Daten"
