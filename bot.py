@@ -1,4 +1,4 @@
-import csv, os
+mport csv, os
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageFont
@@ -63,7 +63,8 @@ def kachel(typ, name, datum, beruf, ort, pfad):
     d.text((mitte, y), datum, font=font(SERIF, 50), fill="black", anchor="mm")
     y += 90
     fk = font(SERIF, 38)
-    for t in (beruf, ("in " + ort) if ort else ""):
+    vorsatz = "geboren in " if typ == "geburtstag" else "gestorben in "
+    for t in (beruf, (vorsatz + ort) if ort else ""):
         if not t:
             continue
         for z in umbruch(d, t, fk, 900):
@@ -80,12 +81,15 @@ def kachel(typ, name, datum, beruf, ort, pfad):
 
 os.makedirs("vorschau", exist_ok=True)
 anzahl = 0
+pruefen = []
 with open("daten.csv", encoding="utf-8") as f:
     for row in csv.DictReader(f):
         if row["status"] != "ok":
             continue
         beruf = ", ".join(x.strip().capitalize() for x in row["beruf"].split(",") if x.strip())
         slug = row["url"].rsplit("/", 1)[1]
+        handles = row.get("haeuser_sicher", "").split()
+        offen = row.get("haeuser_pruefen", "").strip()
         for typ, feld, ortfeld in (("geburtstag", "geboren", "geburtsort"),
                                    ("todestag", "gestorben", "sterbeort")):
             d = parse(row[feld])
@@ -101,10 +105,16 @@ with open("daten.csv", encoding="utf-8") as f:
             zeilen = [kern, ""]
             if beruf:
                 zeilen += [beruf, ""]
-            zeilen += ["Zur Biografie: " + row["url"], "", "#VerstummteStimmen #Gedenken"]
+            zeilen += ["Zur Biografie: " + row["url"], ""]
+            if handles:
+                zeilen += ["Wirkungsstätte: " + " ".join(handles), ""]
+            elif offen:
+                pruefen.append(row["name"] + " -> " + offen)
+            zeilen += ["#VerstummteStimmen #Gedenken"]
             basis = f"vorschau/{heute.isoformat()}_{slug}_{typ}"
             with open(basis + ".txt", "w", encoding="utf-8") as t:
                 t.write("\n".join(zeilen))
             kachel(typ, row["name"], datum_text(d), beruf, ort, basis + ".png")
             anzahl += 1
 print(heute, "-", anzahl, "Vorschau(en) erstellt")
+print("Haus bitte pruefen:", pruefen)
