@@ -1,4 +1,4 @@
-mport csv, os
+import csv, os
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageFont
