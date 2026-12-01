@@ -24,7 +24,7 @@ jobs:
       - id: z
         run: |
           H=$(TZ=Europe/Berlin date +%H)
-          if [ "${{ github.event_name }}" != "schedule" ] || [ "$H" = "08" ]; then
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$H" = "08" ] || [ "$H" = "09" ]; then
             echo "go=true" >> $GITHUB_OUTPUT
           else
             echo "go=false" >> $GITHUB_OUTPUT
