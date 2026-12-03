@@ -27,7 +27,7 @@ STAEDTE = ["berlin", "hamburg", "dresden", "stuttgart"]
 # (nicht Geburts- oder Sterbeort) aufgeführt ist; Erwähnungen nur im Text kommen zur Prüfung.
 BAYREUTH = r"bayreuth|festspielhaus|grünen hügel"
 # Von Hand geprüft: Festspielauftritte ohne eigene Station Bayreuth
-BAYREUTH_JA = {"ottilie-metzger-lattermann"}
+BAYREUTH_JA = {"ottilie-metzger-lattermann", "kurt-prerauer"}  # Prerauer: Einsatz verhindert, Sonderfall
 
 
 def ausschnitt(t, m):
