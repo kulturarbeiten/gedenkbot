@@ -23,6 +23,11 @@ HAEUSER = {
         "stuttgart"),
 }
 STAEDTE = ["berlin", "hamburg", "dresden", "stuttgart"]
+# Bayreuther Festspiele (@wagnerfestival): sicher, wenn Bayreuth als biografische Station
+# (nicht Geburts- oder Sterbeort) aufgeführt ist; Erwähnungen nur im Text kommen zur Prüfung.
+BAYREUTH = r"bayreuth|festspielhaus|grünen hügel"
+# Von Hand geprüft: Festspielauftritte ohne eigene Station Bayreuth
+BAYREUTH_JA = {"ottilie-metzger-lattermann"}
 
 
 def ausschnitt(t, m):
@@ -51,6 +56,16 @@ def finde(body, stationen):
             if m:
                 stellen.append(stadt + "?: " + ausschnitt(body, m))
     return sicher, pruefen, stellen
+
+
+def bayreuth(body, stationen):
+    station = any(re.match(r"^\d{4}\s+bayreuth\b", s, re.I) for s in stationen[1:])
+    m = re.search(BAYREUTH, body, re.I)
+    if station:
+        return "sicher", ("@wagnerfestival: " + ausschnitt(body, m)) if m else "@wagnerfestival: Station Bayreuth"
+    if m:
+        return "pruefen", "bayreuth?: " + ausschnitt(body, m)
+    return "", ""
 
 
 def slug_aus_name(name):
@@ -132,6 +147,15 @@ for name, slug in paare:
             stationen = [z for z in kern if re.match(r"^\d{4}\s+\S", z) and len(z) < 60]
             body = " ".join(z for z in kern if "prochen von" not in z and not z.startswith("©"))
             sicher, pruefen, stellen = finde(body, stationen)
+            b, stelle_b = bayreuth(body, stationen)
+            if slug in BAYREUTH_JA:
+                b = "sicher"
+            if b == "sicher":
+                sicher.append("@wagnerfestival")
+            elif b == "pruefen":
+                pruefen.append("Bayreuth")
+            if stelle_b:
+                stellen.append(stelle_b)
             if not geboren and not gestorben:
                 status = "keine Daten"
     except Exception:
