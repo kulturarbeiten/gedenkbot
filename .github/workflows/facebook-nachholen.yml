@@ -1,0 +1,38 @@
+name: Facebook nachholen
+# Postet einen bereits auf Instagram erschienenen Beitrag nur auf der Facebook-Seite.
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Name wie in gepostet.txt, z. B. 2026-12-03_ernst-ginsberg_todestag"
+        required: true
+jobs:
+  facebook:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow requests
+      - run: python bot.py
+        env:
+          DATUM: ${{ inputs.datum || '' }}
+      - env:
+          T: ${{ secrets.META_PAGE_TOKEN }}
+          FB: ${{ secrets.FB_PAGE_ID }}
+          NAME: ${{ inputs.name }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import os,requests,sys
+          T,FB,N,R=os.environ["T"],os.environ["FB"],os.environ["NAME"],os.environ["REPO"]
+          me=requests.get("https://graph.facebook.com/v21.0/me",params={"fields":"id,name","access_token":T}).json()
+          print("Schlüssel gehört zu:",me.get("name"),"| Seite:",me.get("id")==FB, me.get("error",""))
+          text=open(f"vorschau/{N}.txt",encoding="utf-8").read()
+          bild=f"https://raw.githubusercontent.com/{R}/main/bilder/{N}.jpg"
+          r=requests.post(f"https://graph.facebook.com/v21.0/{FB}/photos",data={"url":bild,"message":text,"access_token":T}).json()
+          print("Facebook:",r); sys.exit(0 if "id" in r else 1)
+          PY
