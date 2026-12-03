@@ -61,14 +61,18 @@ for t in sorted(glob.glob("vorschau/*.txt")):
         pruefe(requests.post(f"{API}/{ig_id}/media_publish",
                              data={"creation_id": c, "access_token": token}), "Instagram-Veroeffentlichung")
         print("Instagram OK:", name)
-        pruefe(requests.post(f"{API}/{fb_id}/photos",
-                             data={"url": bild, "message": text, "access_token": token}), "Facebook")
-        print("Facebook OK:", name)
-        with open("gepostet.txt", "a", encoding="utf-8") as f:
-            f.write(name + "\n")
     except Exception as e:
         print("FEHLER bei", name, ":", e)
         sys.exit(1)
+    # Sofort vermerken, damit Instagram nie doppelt bekommt, auch wenn Facebook scheitert.
+    with open("gepostet.txt", "a", encoding="utf-8") as f:
+        f.write(name + "\n")
+    try:
+        pruefe(requests.post(f"{API}/{fb_id}/photos",
+                             data={"url": bild, "message": text, "access_token": token}), "Facebook")
+        print("Facebook OK:", name)
+    except Exception as e:
+        print("FACEBOOK-WARNUNG", name, ":", e)
     if os.path.exists(story):
         surl = f"https://raw.githubusercontent.com/{repo}/{branch}/{story}"
         try:
