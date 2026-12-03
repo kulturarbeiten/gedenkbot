@@ -80,6 +80,8 @@ def kachel(typ, name, datum, beruf, ort, pfad):
 
 
 os.makedirs("vorschau", exist_ok=True)
+# Nachträge (Datum liegt nicht auf heute): "Am 2. Dezember vor … Jahren" statt "Heute vor …"
+tag = "Heute" if heute == datetime.now(ZoneInfo("Europe/Berlin")).date() else f"Am {heute.day}. {MONATE[heute.month - 1]}"
 anzahl = 0
 pruefen = []
 with open("daten.csv", encoding="utf-8") as f:
@@ -99,9 +101,10 @@ with open("daten.csv", encoding="utf-8") as f:
             ort = row[ortfeld].strip()
             ortsatz = f" in {ort}" if ort else ""
             if typ == "geburtstag":
-                kern = f"Heute vor {n} Jahren wurde {row['name']}{ortsatz} geboren."
+                kern = f"{tag} vor {n} Jahren wurde {row['name']}{ortsatz} geboren."
             else:
-                kern = f"Heute vor {n} Jahren, am {datum_text(d)}, starb {row['name']}{ortsatz}."
+                kern = (f"Heute vor {n} Jahren, am {datum_text(d)}, starb {row['name']}{ortsatz}." if tag == "Heute"
+                        else f"Am {datum_text(d)}, vor {n} Jahren, starb {row['name']}{ortsatz}.")
             zeilen = [kern, ""]
             if beruf:
                 zeilen += [beruf, ""]
