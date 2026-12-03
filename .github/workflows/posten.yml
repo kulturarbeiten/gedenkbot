@@ -1,22 +1,31 @@
 name: Posten
+# Täglich um 8 Uhr Berliner Zeit: Gedenkbeiträge des Tages erzeugen und posten.
+# Pünktlich ausgelöst von cron-job.org (08:01); der GitHub-Zeitplan ist nur Rückfall.
+# Bei geplanten und von außen ausgelösten Läufen gilt die Variable STANDARD_MODUS.
 on:
+  schedule:
+    - cron: "5 7,8 * * *"   # Rückfall: 8:05 und 9:05 Berlin (Sommerzeit 9:05 und 10:05)
   workflow_dispatch:
     inputs:
       datum:
         description: "Datum JJJJ-MM-TT (leer = heute)"
         required: false
       modus:
-        description: "test = nichts posten, live = wirklich posten"
-        default: "test"
+        description: "leer = STANDARD_MODUS, test = nichts posten, live = wirklich posten"
+        required: false
+        default: ""
         type: choice
-        options: [test, live]
+        options: ["", test, live]
 permissions:
   contents: write
+concurrency: posten
 jobs:
   posten:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -31,16 +40,17 @@ jobs:
           git config user.email "bot@users.noreply.github.com"
           git add bilder
           git commit -m "Bilder" || echo "nichts neues"
-          git push
+          git pull -q --rebase && git push
           sleep 20
       - run: python posten.py senden
         env:
-          MODUS: ${{ inputs.modus }}
+          MODUS: ${{ inputs.modus || vars.STANDARD_MODUS || 'test' }}
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
       - name: Protokoll speichern
+        if: always()
         run: |
           git add gepostet.txt || true
           git commit -m "Gepostet" || echo "nichts neues"
-          git push
+          git pull -q --rebase && git push
