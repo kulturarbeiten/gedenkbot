@@ -1,4 +1,4 @@
-import csv, os
+import csv, os, re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageFont
@@ -43,6 +43,34 @@ def umbruch(d, text, f, breite):
 
 def datum_text(d):
     return f"{d.day}. {MONATE[d.month - 1]} {d.year}"
+
+
+# Story-Markierungen: Haus der Vertreibung (vertreibung.csv, Spalte ort) -> Instagram-Konto
+ORT_HAEUSER = [
+    (r"darmstadt", "@staatstheaterdarmstadt"),
+    (r"staatsoper wien|^wien$", "@wienerstaatsoper"),
+    (r"städtische oper berlin", "@deutscheoperberlin"),
+    (r"staatsoper münchen", "@bayerischestaatsoper"),
+    (r"frankfurter oper", "@oper_frankfurt"),
+    (r"hannover", "@staatsoperhannover"),
+    (r"düsseldorfer oper", "@operamrhein"),
+    (r"barmen-elberfeld", "@operwuppertal"),
+    (r"staatsoper berlin|unter den linden|krolloper", "@staatsoperberlin"),
+    (r"hamburg", "@staatsoperhamburg"),
+    (r"semperoper|staatsoper dresden|oper dresden|staatskapelle|orchesterschule dresden|staatstheater dresden", "@semperoper"),
+    (r"schauspielhaus|staatsschauspiel|staatstheater dresden", "@staatsschauspieldresden"),
+    (r"(staatstheater|landestheater|oper) stuttgart|stuttgarter oper", "@diestaatstheaterstuttgart"),
+    (r"bayreuth", "@wagnerfestival"),
+]
+
+
+def story_tags(handles, vt):
+    tags = list(handles)
+    ort = (vt or {}).get("ort", "").lower()
+    for muster, konto in ORT_HAEUSER:
+        if ort and re.search(muster, ort) and konto not in tags:
+            tags.append(konto)
+    return tags
 
 
 VERTREIBUNG = {}
@@ -147,7 +175,7 @@ with open("daten.csv", encoding="utf-8") as f:
                 t.write("\n".join(zeilen))
             # Markierungen für die Story: die gesicherten Wirkungsstätten
             with open(basis + ".tags", "w", encoding="utf-8") as tg:
-                tg.write(" ".join(handles))
+                tg.write(" ".join(story_tags(handles, VERTREIBUNG.get(slug))))
             kachel(typ, row["name"], datum_text(d), beruf, ort, basis + ".png", VERTREIBUNG.get(slug))
             anzahl += 1
 print(heute, "-", anzahl, "Vorschau(en) erstellt")
