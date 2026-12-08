@@ -1,4 +1,4 @@
-import os, sys, glob, time, requests
+import os, sys, glob, json, time, requests
 from PIL import Image
 
 phase = sys.argv[1]
@@ -54,7 +54,9 @@ for t in sorted(glob.glob("vorschau/*.txt")):
     story = f"bilder/{name}_story.jpg"
     if not live:
         print("TESTMODUS - wuerde posten:", name, "\nBild:", bild, "\n" + text + "\n")
-        if os.path.exists(story):
+        if os.path.exists(story) or os.path.exists(f"vorschau/{name}_story.png"):
+            tg = f"vorschau/{name}.tags"
+            print("Story markiert:", open(tg).read() if os.path.exists(tg) else "-")
             print("Story:", f"https://raw.githubusercontent.com/{repo}/{branch}/{story}\n")
         continue
     try:
@@ -86,9 +88,12 @@ for t in sorted(glob.glob("vorschau/*.txt")):
     if os.path.exists(story):
         surl = f"https://raw.githubusercontent.com/{repo}/{branch}/{story}"
         try:
-            sid = pruefe(requests.post(f"{API}/{ig_id}/media",
-                data={"image_url": surl, "media_type": "STORIES", "access_token": token}),
-                "Instagram-Story")["id"]
+            tagdatei = f"vorschau/{name}.tags"
+            tags = open(tagdatei, encoding="utf-8").read().split() if os.path.exists(tagdatei) else []
+            sdaten = {"image_url": surl, "media_type": "STORIES", "access_token": token}
+            if tags:
+                sdaten["user_tags"] = json.dumps([{"username": h.lstrip("@")} for h in tags])
+            sid = pruefe(requests.post(f"{API}/{ig_id}/media", data=sdaten), "Instagram-Story")["id"]
             for _ in range(20):
                 s = requests.get(f"{API}/{sid}", params={"fields": "status_code", "access_token": token}).json()
                 if s.get("status_code") == "FINISHED":
@@ -96,7 +101,7 @@ for t in sorted(glob.glob("vorschau/*.txt")):
                 time.sleep(3)
             pruefe(requests.post(f"{API}/{ig_id}/media_publish",
                 data={"creation_id": sid, "access_token": token}), "Instagram-Story-Veroeffentlichung")
-            print("Instagram-Story OK:", name)
+            print("Instagram-Story OK:", name, ("markiert: " + " ".join(tags)) if tags else "")
             pid = pruefe(requests.post(f"{API}/{fb_id}/photos",
                 data={"url": surl, "published": "false", "access_token": fb_token}), "Facebook-Foto")["id"]
             pruefe(requests.post(f"{API}/{fb_id}/photo_stories",
