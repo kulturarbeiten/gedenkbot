@@ -45,7 +45,13 @@ def datum_text(d):
     return f"{d.day}. {MONATE[d.month - 1]} {d.year}"
 
 
-def kachel(typ, name, datum, beruf, ort, pfad):
+VERTREIBUNG = {}
+if os.path.exists("vertreibung.csv"):
+    with open("vertreibung.csv", encoding="utf-8") as vf:
+        VERTREIBUNG = {r["slug"]: r for r in csv.DictReader(vf)}
+
+
+def kachel(typ, name, datum, beruf, ort, pfad, vt=None):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     mitte = W // 2
@@ -70,10 +76,25 @@ def kachel(typ, name, datum, beruf, ort, pfad):
         for z in umbruch(d, t, fk, 900):
             d.text((mitte, y), z, font=fk, fill="#444444", anchor="mm")
             y += 55
+    # Vertreibung: Zeitpunkt, Bühne, Begründung (aus vertreibung.csv, von Hand korrigierbar)
+    vt = vt or {}
+    zeilen_vt = [x.strip() for x in (vt.get("zeitpunkt", ""), vt.get("ort", ""), vt.get("grund", "")) if x and x.strip()]
+    if zeilen_vt:
+        y += 45
+        d.line((mitte - 60, y, mitte + 60, y), fill="black", width=2)
+        y += 55
+        d.text((mitte, y), "VERTRIEBEN", font=font(SERIF, 30), fill="#555555", anchor="mm")
+        y += 60
+        fv = font(SERIF, 36)
+        for t in zeilen_vt:
+            for z in umbruch(d, t, fv, 900):
+                d.text((mitte, y), z, font=fv, fill="#222222", anchor="mm")
+                y += 50
+    logo_max = max(120, min(260, H - 90 - (y + 40)))
     for logo_name in ("logo.png", "logo.jpg"):
         if os.path.exists(logo_name):
             lg = Image.open(logo_name).convert("RGBA")
-            lg.thumbnail((620, 260))
+            lg.thumbnail((620, logo_max))
             img.paste(lg, ((W - lg.width) // 2, H - lg.height - 90), lg)
             break
     img.save(pfad)
@@ -117,7 +138,7 @@ with open("daten.csv", encoding="utf-8") as f:
             basis = f"vorschau/{heute.isoformat()}_{slug}_{typ}"
             with open(basis + ".txt", "w", encoding="utf-8") as t:
                 t.write("\n".join(zeilen))
-            kachel(typ, row["name"], datum_text(d), beruf, ort, basis + ".png")
+            kachel(typ, row["name"], datum_text(d), beruf, ort, basis + ".png", VERTREIBUNG.get(slug))
             anzahl += 1
 print(heute, "-", anzahl, "Vorschau(en) erstellt")
 print("Haus bitte pruefen:", pruefen)
