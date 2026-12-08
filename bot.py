@@ -98,6 +98,13 @@ def kachel(typ, name, datum, beruf, ort, pfad, vt=None):
             img.paste(lg, ((W - lg.width) // 2, H - lg.height - 90), lg)
             break
     img.save(pfad)
+    # Story 1080x1920: dieselbe Kachel mittig, darunter der Hinweis auf die Biografie
+    st = Image.new("RGB", (W, 1920), "white")
+    st.paste(img, (0, 250))
+    ds = ImageDraw.Draw(st)
+    ds.line((W // 2 - 60, 1690, W // 2 + 60, 1690), fill="black", width=2)
+    ds.text((W // 2, 1750), "Biografie auf verstummte-stimmen.de", font=font(SERIF, 36), fill="#444444", anchor="mm")
+    st.save(pfad[:-4] + "_story.png")
 
 
 os.makedirs("vorschau", exist_ok=True)
@@ -138,6 +145,9 @@ with open("daten.csv", encoding="utf-8") as f:
             basis = f"vorschau/{heute.isoformat()}_{slug}_{typ}"
             with open(basis + ".txt", "w", encoding="utf-8") as t:
                 t.write("\n".join(zeilen))
+            # Markierungen für die Story: die gesicherten Wirkungsstätten
+            with open(basis + ".tags", "w", encoding="utf-8") as tg:
+                tg.write(" ".join(handles))
             kachel(typ, row["name"], datum_text(d), beruf, ort, basis + ".png", VERTREIBUNG.get(slug))
             anzahl += 1
 print(heute, "-", anzahl, "Vorschau(en) erstellt")
