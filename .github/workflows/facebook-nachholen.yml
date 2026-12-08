@@ -6,6 +6,9 @@ on:
       name:
         description: "Name wie in gepostet.txt, z. B. 2026-12-03_ernst-ginsberg_todestag"
         required: true
+      datum:
+        description: "Datum JJJJ-MM-TT des Beitrags (leer = heute)"
+        required: false
 jobs:
   facebook:
     runs-on: ubuntu-latest
@@ -29,6 +32,8 @@ jobs:
           python3 - <<'PY'
           import os,requests,sys
           T,FB,N,R=os.environ["T"],os.environ["FB"],os.environ["NAME"],os.environ["REPO"]
+          pt=requests.get(f"https://graph.facebook.com/v21.0/{FB}",params={"fields":"access_token","access_token":T}).json().get("access_token")
+          if pt: T=pt
           me=requests.get("https://graph.facebook.com/v21.0/me",params={"fields":"id,name","access_token":T}).json()
           print("Schlüssel gehört zu:",me.get("name"),"| Seite:",me.get("id")==FB, me.get("error",""))
           text=open(f"vorschau/{N}.txt",encoding="utf-8").read()

@@ -15,6 +15,16 @@ if phase == "vorbereiten":
 
 token = os.environ.get("META_PAGE_TOKEN", "")
 fb_id = os.environ.get("FB_PAGE_ID", "")
+# Facebook-Seitenbeiträge brauchen den Schlüssel der Seite. Ist ein persönlicher Schlüssel
+# hinterlegt, holen wir daraus den Seitenschlüssel; sonst bleibt es beim hinterlegten.
+fb_token = token
+try:
+    _r = requests.get(f"https://graph.facebook.com/v21.0/{fb_id}",
+                      params={"fields": "access_token", "access_token": token}, timeout=30).json()
+    if _r.get("access_token"):
+        fb_token = _r["access_token"]
+except Exception:
+    pass
 ig_id = os.environ.get("IG_USER_ID", "")
 repo = os.environ["GITHUB_REPOSITORY"]
 branch = os.environ.get("GITHUB_REF_NAME", "main")
@@ -69,7 +79,7 @@ for t in sorted(glob.glob("vorschau/*.txt")):
         f.write(name + "\n")
     try:
         pruefe(requests.post(f"{API}/{fb_id}/photos",
-                             data={"url": bild, "message": text, "access_token": token}), "Facebook")
+                             data={"url": bild, "message": text, "access_token": fb_token}), "Facebook")
         print("Facebook OK:", name)
     except Exception as e:
         print("FACEBOOK-WARNUNG", name, ":", e)
@@ -88,9 +98,9 @@ for t in sorted(glob.glob("vorschau/*.txt")):
                 data={"creation_id": sid, "access_token": token}), "Instagram-Story-Veroeffentlichung")
             print("Instagram-Story OK:", name)
             pid = pruefe(requests.post(f"{API}/{fb_id}/photos",
-                data={"url": surl, "published": "false", "access_token": token}), "Facebook-Foto")["id"]
+                data={"url": surl, "published": "false", "access_token": fb_token}), "Facebook-Foto")["id"]
             pruefe(requests.post(f"{API}/{fb_id}/photo_stories",
-                data={"photo_id": pid, "access_token": token}), "Facebook-Story")
+                data={"photo_id": pid, "access_token": fb_token}), "Facebook-Story")
             print("Facebook-Story OK:", name)
         except Exception as e:
             print("STORY-WARNUNG", name, ":", e)
